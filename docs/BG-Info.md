@@ -4,6 +4,16 @@ Track objectives during a WoW Forever battleground, then review the final scoreb
 
 [Installation](../README.md#install-from-source) · [First match](#first-match) · [Objective timers](#during-a-battleground) · [Dashboard](#review-your-performance) · [Troubleshooting and exports](#missing-data-and-exports)
 
+<!-- release:start -->
+
+**0.2.2** · WoW Forever 1.60.1 and 1.60.2 PTR · [Full release notes](../releases/bginfo/0.2.2.md)
+
+- Darkspear Islands uses readable objective icons and map names, including localized names when available. It checks carrier transitions alongside scoring changes to distinguish likely drops from captures.
+- Revised estimated flag return times for Darkspear Islands and Warsong Gulch. A live map countdown takes priority over an estimate.
+- A tilde marks approximate times in the panel and in shared messages. Joining during an assault with no known start leaves the countdown unknown.
+
+<!-- release:end -->
+
 ## First match
 
 1. Type `/bginfo` or `/bgi` to open or close the dashboard. On the minimap button, left-click to toggle the dashboard, right-click for **Settings** or drag to reposition.
@@ -14,12 +24,16 @@ Track objectives during a WoW Forever battleground, then review the final scoreb
 
 The timer window opens automatically and closes when the match ends or you leave. The soonest objective appears first. Blue bars indicate Alliance, red indicates Horde and gold indicates a neutral or unidentified side. Hover over a bar to see the announcement and timing source.
 
+<!-- features:start -->
+
 | Battleground | Tracked objectives | Fallback estimates |
 | --- | --- | --- |
-| Arathi Basin | All five bases | 61 seconds per assault |
-| Darkspear Islands | Four bases and the flag | 60 seconds per assault, 24 seconds after a capture, 12 seconds after a likely drop |
-| Alterac Valley | Towers, bunkers and graveyards | 301 seconds per assault |
-| Warsong Gulch | Flag respawn after a capture | 12 seconds |
+| Alterac Valley | Stormpike Aid Station, Stormpike Graveyard, Stonehearth Graveyard, Snowfall Graveyard, Iceblood Graveyard, Frostwolf Graveyard, Frostwolf Relief Hut, Dun Baldar North Bunker, Dun Baldar South Bunker, Icewing Bunker, Stonehearth Bunker, Iceblood Tower, Tower Point, East Frostwolf Tower, West Frostwolf Tower | 301 seconds per assault |
+| Arathi Basin | Blacksmith, Stables, Farm, Lumber Mill, Gold Mine | 61 seconds per assault |
+| Darkspear Islands | Abandoned Tower, Camp, Ruins, Shipwreck Cove, Flag | 60 seconds per assault<br>24 seconds after a flag capture<br>12 seconds after a likely flag drop |
+| Warsong Gulch | Flag | 12 seconds after a flag capture |
+
+<!-- features:end -->
 
 The starting gate countdown works on any battleground when the client supplies a start timer. Live map times take priority. A `~` marks an estimate, including in chat. A `--` means timing is unknown, often because you joined mid-assault. **Due** means the countdown has elapsed and the objective update is pending.
 

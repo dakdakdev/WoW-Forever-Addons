@@ -1,6 +1,6 @@
 # Dak UI and BG Info
 
-Two independent addons for **WoW Forever**. Install either one or use both together. The current builds target Forever 1.60.1 and the 1.60.2 PTR.
+Two independent addons for **WoW Forever**. Install either one or use both together. Each player guide lists the game versions targeted by its current build.
 
 | Player guide | What it does | Version and changes | First command |
 | --- | --- | --- | --- |
