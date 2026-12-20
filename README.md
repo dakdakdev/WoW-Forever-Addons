@@ -2,10 +2,10 @@
 
 Two independent addons for **WoW Forever**. Install either one or use both together. The current builds target Forever 1.60.1 and the 1.60.2 PTR.
 
-| Addon | What it does | Version and changes | First command |
+| Player guide | What it does | Version and changes | First command |
 | --- | --- | --- | --- |
-| [Dak UI](DakUnitFrames/README.md) | Customize unit frames and nameplates, or use the full interface with bags, maps, tooltips and gold tracking. | [1.0.56 Beta 1](releases/dakui/1.0.56-beta.1.md) | `/dakui install` |
-| [BG Info](BGInfo/README.txt) | Review battleground matches, track objectives and share a timer with a Shift-click. | [0.2.2](releases/bginfo/0.2.2.md) | `/bginfo` |
+| [Dak UI](docs/Dak-UI.md) | Customize unit frames and nameplates, or use the full interface with action bars, bags, maps, tooltips and gold tracking. | [1.0.56 Beta 1](releases/dakui/1.0.56-beta.1.md) | `/dakui install` |
+| [BG Info](docs/BG-Info.md) | Share objective countdowns with a Shift-click, then compare battleground results, win rates and honor across characters. | [0.2.2](releases/bginfo/0.2.2.md) | `/bginfo` |
 
 ## Install from source
 
