@@ -1,0 +1,35 @@
+name: Addon checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up the Lua test runtime
+        run: |
+          /usr/bin/python3.12 -m venv "$RUNNER_TEMP/lua"
+          "$RUNNER_TEMP/lua/bin/python" -m pip install --only-binary=:all: --require-hashes -r tools/requirements-ci.txt
+          echo "$RUNNER_TEMP/lua/bin" >> "$GITHUB_PATH"
+      - name: Check licenses and build both ZIPs
+        run: |
+          python -B tools/test_build.py
+          python -B tools/build.py
+      - name: Test Dak UI
+        run: |
+          python -B qa/dak_verify.py
+          python -B qa/dak_verify.py dist/DakUI-*.zip
+          python -B test_frames.py
+      - name: Test BG Info
+        run: python -B bgqa/test_bginfo.py dist/BGInfo-*.zip

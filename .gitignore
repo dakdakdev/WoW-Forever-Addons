@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+*.zip
+*.log
+.env
+.env.*
+*.key
+*.pem
+WTF/
+SavedVariables/
+.DS_Store

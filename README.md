@@ -1,0 +1,53 @@
+# Dak UI and BG Info
+
+Two independent addons for **WoW Forever**. Install either one or use both together. The current builds target Forever 1.60.1 and the 1.60.2 PTR.
+
+| Addon | What it does | Version and changes | First command |
+| --- | --- | --- | --- |
+| [Dak UI](DakUnitFrames/README.md) | Customize unit frames and nameplates, or use the full interface with bags, maps, tooltips and gold tracking. | [1.0.56 Beta 1](releases/dakui/1.0.56-beta.1.md) | `/dakui install` |
+| [BG Info](BGInfo/README.txt) | Review battleground matches, track objectives and share a timer with a Shift-click. | [0.2.2](releases/bginfo/0.2.2.md) | `/bginfo` |
+
+## Install from source
+
+1. [Download the source ZIP](https://github.com/dakdakdev/WoW-Forever-Addons/archive/refs/heads/main.zip), extract it and open the folder inside.
+2. Exit WoW. Copy **DakUnitFrames**, **BGInfo**, or both into `World of Warcraft/_forever_/Interface/AddOns/`. For PTR testing, use the PTR client’s AddOns folder.
+3. Check that `DakUnitFrames/DakUnitFrames.toc` or `BGInfo/BGInfo.toc` sits directly under AddOns. On upgrades, replace only the addon folders and keep your SavedVariables.
+4. Enable the addons at character select. Dak UI leaves the Blizzard layout in place until you apply an installer choice. Use `/bginfo demo` to explore sample matches. Run the same command again to exit the demo.
+
+Dak UI works without Auctionator or OpenMap. Some price estimates require you to browse the auction house or visit a vendor. BG Info runs independently of DBM. A tilde marks an estimated timer.
+
+## Build and test
+
+Use Python 3.12 from the repository root. The ZIP builder uses the standard library and writes separate installable archives to `dist/`. Pass `dakui` or `bginfo` to build one addon.
+
+```sh
+python3 tools/build.py
+python3 tools/test_build.py
+```
+
+The [test workflow](.github/workflows/check.yml) runs simulated game events against the source and packages. To reproduce the checks on Linux x86-64 with Python 3.12, use a fresh virtual environment.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install --only-binary=:all: --require-hashes -r tools/requirements-ci.txt
+python qa/dak_verify.py
+python qa/dak_verify.py dist/DakUI-*.zip
+python test_frames.py
+python bgqa/test_bginfo.py dist/BGInfo-*.zip
+```
+
+These checks run outside WoW. In-game behavior, especially during combat and on the PTR, still needs player testing. For [bug reports](https://github.com/dakdakdev/WoW-Forever-Addons/issues), include the addon version, client build, reproduction steps and first Lua error. Remove account and character details before sharing logs or screenshots.
+
+## License and credits
+
+Dak’s original addon code, tools and tests are available under the [MIT License](LICENSE). Each addon folder includes a copy. Keep third-party notices with the files they cover.
+
+| Component | License and credits |
+| --- | --- |
+| Recipe and item data | [MIT notices for LibForeverRecipes, Recipe Registry, AllTheThings and Profit](DakUnitFrames/Media/Data-LICENSES.txt) |
+| Biome metadata | [Biome Ahead, MIT](DakUnitFrames/Media/Biomes-LICENSE.txt) |
+| Flight estimates | [InFlight, MIT](DakUnitFrames/TaxiRouteTimes.lua) |
+| Liberation Sans Bold | [SIL Open Font License 1.1](DakUnitFrames/Media/LiberationSans-LICENSE.txt) |
+
+World of Warcraft and its game content belong to Blizzard Entertainment. This independent project has no affiliation with Blizzard.

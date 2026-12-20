@@ -1,0 +1,2 @@
+# Python 3.12, Linux x86_64. Only the validation job installs this package.
+lupa==2.9 --hash=sha256:0c3881d11fb341a5f7ef3c5d3a353e0528bb879f2cca857f6e2b7674d9c27785

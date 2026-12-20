@@ -1,0 +1,10 @@
+## Interface: 16001, 16002
+## Title: |cff65d7c8BG Info|r
+## Notes: Battleground match history, performance analytics and objective timers for WoW Forever.
+## Author: BG Info
+## Version: 0.2.2
+## SavedVariables: BGInfoDB
+Model.lua
+Recorder.lua
+Timers.lua
+UI.lua

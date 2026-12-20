@@ -1,0 +1,73 @@
+## Interface: 16001, 16002
+## Title: Dak UI
+## Notes: Modular WoW Forever interface with native controls and data.
+## Author: Dak
+## Version: 1.0.56-beta.1
+## SavedVariables: DakUnitFramesDB
+## SavedVariablesPerCharacter: DakDungeonGoalsDB
+## LoadSavedVariablesFirst: 1
+## Dependencies: Blizzard_AuraContainer
+Typography.lua
+UnitNames.lua
+AuraCooldown.lua
+PriorityAuras.lua
+ClassColors.lua
+HealthPrediction.lua
+BarChrome.lua
+IncomingResurrection.lua
+LeaderIndicator.lua
+LayoutLayers.lua
+GameMenu.lua
+AlignmentGrid.lua
+CastBar.lua
+DefaultLayout.lua
+ExecuteRules.lua
+TargetRange.lua
+Profiles.lua
+FloatingCombatText.lua
+InstallerLayouts.lua
+Installer.lua
+InstallerWindow.lua
+Options.lua
+PriestCues.lua
+GroupRaid.lua
+TaxiRouteTimes.lua
+TaxiTimer.lua
+MoonclothReminder.lua
+Biomes.lua
+Minimap.lua
+LayoutInspector.lua
+NativeLayout.lua
+LayoutTools.lua
+Nameplates.lua
+BagBar.lua
+BagWindow.lua
+ButtonBar.lua
+DamageMeter.lua
+Chat.lua
+Objectives.lua
+WorldMap.lua
+Crafting.lua
+Tooltips.lua
+Disenchant.lua
+RecipeData.lua
+RecipeCosts.lua
+ItemAdvice.lua
+WindowChrome.lua
+QuestTimers.lua
+QuestTurnIn.lua
+Talents.lua
+Trainer.lua
+Collections.lua
+UtilityWindows.lua
+SocialWindows.lua
+CharacterWindows.lua
+LFGWindow.lua
+LFGMemberLookup.lua
+LootWindows.lua
+PlayerAuras.lua
+DungeonReceipts.lua
+GoldTracker.lua
+DungeonGoals.lua
+ContextViews.lua
+Core.lua

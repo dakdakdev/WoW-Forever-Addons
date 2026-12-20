@@ -1,0 +1,4 @@
+* -text
+*.lua linguist-language=Lua
+*.tga binary
+*.ttf binary
