@@ -1,6 +1,6 @@
 # Dak UI player guide
 
-Dak UI lets you replace just your unit frames, just your nameplates, or both. The full interface adds maps, bags, window styling, quest tools and item pricing. **Start with `/dakui install`**. You can preview a layout before committing to it.
+Run **`/dakui install`** to preview Dak UI in WoW Forever. Choose unit frames for health, casts, and dispel highlights, or nameplates to track debuffs and aggro above each mob. You can use both together or select **Everything** to include bags, maps, chat, quest tools, and item pricing.
 
 [Setup](#setup) · [Layout and profiles](#layout-and-profiles) · [Combat frames](#combat-frames) · [Nameplates](#nameplates) · [Maps and quests](#maps-and-quests) · [Windows](#windows) · [Prices and gold](#prices-and-gold) · [Optional tools](#optional-tools) · [Settings index](#settings-index) · [Troubleshooting](#troubleshooting)
 

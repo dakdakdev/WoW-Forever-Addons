@@ -4,8 +4,8 @@ Two independent addons for **WoW Forever**. Install either one or use both toget
 
 | Player guide | What it does | Version and changes | First command |
 | --- | --- | --- | --- |
-| [Dak UI](docs/Dak-UI.md) | Customize unit frames and nameplates, or use the full interface with action bars, bags, maps, tooltips and gold tracking. | [1.0.56 Beta 1](releases/dakui/1.0.56-beta.1.md) | `/dakui install` |
-| [BG Info](docs/BG-Info.md) | Share objective countdowns with a Shift-click, then compare battleground results, win rates and honor across characters. | [0.2.2](releases/bginfo/0.2.2.md) | `/bginfo` |
+| [Dak UI](docs/Dak-UI.md) | Choose unit frames with dispel highlights, nameplates with aggro colors, or both. The full layout also restyles bags, chat, the minimap, and Blizzard windows. | [1.0.56 Beta 1](releases/dakui/1.0.56-beta.1.md) | `/dakui install` |
+| [BG Info](docs/BG-Info.md) | Share objective timers during battlegrounds, review saved scoreboards, and compare win rates and honor per hour by map. | [0.2.2](releases/bginfo/0.2.2.md) | `/bginfo` |
 
 ## Install from source
 

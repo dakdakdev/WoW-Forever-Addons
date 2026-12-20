@@ -1,6 +1,6 @@
 # BG Info player guide
 
-Track objectives during a WoW Forever battleground, then review the final scoreboard and compare matches across characters. BG Info runs on its own, without Dak UI, DBM or combat logging.
+**Dak BG Info** tracks base captures and flag respawns during WoW Forever battlegrounds. Open **`/bginfo`** to revisit saved scoreboards or compare win rates and honor per hour across maps and characters. You don’t need Dak UI, DBM, or combat logging.
 
 [Installation](../README.md#install-from-source) · [First match](#first-match) · [Objective timers](#during-a-battleground) · [Dashboard](#review-your-performance) · [Troubleshooting and exports](#missing-data-and-exports)
 
