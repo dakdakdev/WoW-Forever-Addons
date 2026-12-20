@@ -10,6 +10,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 PROJECTS = {
     "dakui": ("DakUnitFrames", "DakUI", "README.md"),
+    "autolist": ("DakAutoList", "DakAutoList", "README.md"),
     "bginfo": ("BGInfo", "BGInfo", "README.txt"),
 }
 MEDIA = {
@@ -19,7 +20,7 @@ MEDIA = {
     "NameplateOutline.tga", "RoundMask.tga", "RoundMaskInverse.tga",
 }
 PRIVATE = re.compile(
-    rb"(?im)^(?:DakUnitFramesDB|DakDungeonGoalsDB|BGInfoDB)\s*=\s*\{"
+    rb"(?im)^(?:DakUnitFramesDB|DakDungeonGoalsDB|BGInfoDB|DakAutoListDB|AUCTIONATOR_PRICE_DATABASE)\s*=\s*\{"
     rb"|(?:/workspace/|/mnt/data/|/home/|[A-Z]:\\(?:Users|Games)\\|libfile_|"
     rb"[A-Z_]+_(?:TOKEN|API_KEY)\s*[:=]|X-Api-Token|-----BEGIN [A-Z ]*PRIVATE KEY-----)"
 )
@@ -113,9 +114,11 @@ def build(addon, root=ROOT):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("addon", choices=[*PROJECTS, "both"], nargs="?", default="both")
+    parser.add_argument("addon", choices=[*PROJECTS, "all", "both"], nargs="?", default="all")
     args = parser.parse_args()
-    for addon in PROJECTS if args.addon == "both" else [args.addon]:
+    # Preserve the original two-addon command for existing release jobs.
+    targets = {"all": list(PROJECTS), "both": ["dakui", "bginfo"]}
+    for addon in targets.get(args.addon, [args.addon]):
         output = build(addon)
         print(hashlib.sha256(output.read_bytes()).hexdigest(), output.name, sep="  ")
 
