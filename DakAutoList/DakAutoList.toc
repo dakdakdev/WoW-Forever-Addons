@@ -2,7 +2,7 @@
 ## Title: |cff65d7c8Dak Auto List|r
 ## Notes: Check bag items against Auctionator history and live buyouts before posting from the auction house.
 ## Author: Dak
-## Version: 0.1.0-beta.1
+## Version: 0.1.0-beta.2
 ## Dependencies: Auctionator
 ## SavedVariablesPerCharacter: DakAutoListDB
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01

@@ -1,6 +1,6 @@
 # Dak Auto List
 
-**WoW Forever · 0.1.0 Beta 1 · Requires Auctionator**
+**WoW Forever · 0.1.0 Beta 2 · Requires Auctionator**
 
 Back at the auction house with five stacks of ore and a few greens? Choose what to sell, set aside the ore you want to keep, and preview the prices. The addon checks each item against the current market and your Auctionator history. You approve each auction with a click.
 
@@ -17,7 +17,7 @@ For a first test, choose one inexpensive material and compare Preview with the r
 
 ## What counts as a good price?
 
-**Rules** starts at a 5% undercut, 8 hours, 10% minimum gain over the cost basis, 1 silver minimum gain per auction, 1 gold cash reserve and an 80% history floor. Set a preferred undercut from 5% to 10%. The closest valid price increment within that range wins. An item with no valid increment stays in your bags.
+**Rules** starts at a 5% undercut, 8 hours, 10% minimum gain over the cost basis, 1 silver minimum gain per auction, 1 gold cash reserve and an 80% history floor. Set a preferred undercut from 5% to 10%. The closest valid price increment within that range wins. Commodities keep copper precision where supported. Individual auctions use whole silver to avoid rejected buyouts. An item with no valid increment stays in your bags.
 
 The basis is the higher of the vendor price and your entered cost, multiplied by the quantity. **Net** estimates what you receive after the AH cut if the entire listing sells. **Gain** subtracts the basis and one full deposit from net. That buffer covers one failed listing. The deposit on a successful listing is returned. Additional cancellations or expirations can still cost money.
 
@@ -38,13 +38,15 @@ Auctionator tracks asking prices. It cannot establish your purchase price, craft
 | 7. Bait prices | Holds a single low unit more than 25% below the next price level. |
 | 8. Sudden changes | Holds a live low above twice the median or a proposed ask more than 25% below the last scan. Both the 14-day median and latest three observed days have price floors. |
 | 9. Cash on hand | Requests a deposit quote from WoW for the selected duration. Leaves your cash reserve untouched. Uses a 5% faction fee and a conservative 15% on Blackwater or when uncertain. |
-| 10. Final verification | Rejects missing or incomplete results. Rechecks bags, prices, costs and deposit on click. Quotes expire after 12 seconds. Warnings and uncertain posts stop the queue. |
+| 10. Final verification | Rejects missing or incomplete results. Rechecks bags, prices, costs and deposit on click. Quotes expire after 12 seconds. Blizzard confirmation prompts pause the queue. Uncertain posts stop it. |
 
 ## If something is held
 
 - **No Auctionator price** or **Need 3 scan days** means more history is needed. Switching between Blackwater and faction markets can affect your scan history. Check the appropriate market before listing.
 - **Search timed out** or **Too many result pages** means there was no reliable full price list. Finish any other scans, then rescan and try again. Each lookup can request up to eight additional pages.
 - **Bags changed** means a selected item moved, its count changed or it became unavailable. Rescan and check the quantity again.
-- **Verify in Auctions** means a post was attempted without a reliable outcome. Check Blizzard's **Auctions** tab before listing again. The addon never retries a post automatically.
+- **WoW blocked** or **AH error** identifies a blocked action or a rejection. Type `/dal last` before reloading to see the last item's quantity, unit price, timing and any error text WoW supplied.
+- **No creation event in 15s** means the addon could not verify the result. If the quantity leaves your bags, it checks for a matching auction. Check **Auctions** before retrying. The addon never resubmits a post automatically.
+- If Blizzard requests confirmation, use its own **Accept** or **Cancel** button. The queue waits up to 30 seconds for that choice.
 
 The addon reads Auctionator's v1 price API and its internal daily history table. If the history format changes, affected items are held. No external service or file upload is required. The addon does not cancel auctions, vendor items, disenchant gear or accept Blizzard warning dialogs.

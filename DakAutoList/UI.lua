@@ -426,10 +426,13 @@ for _,name in ipairs({
     "COMMODITY_SEARCH_RESULTS_UPDATED","ITEM_SEARCH_RESULTS_UPDATED",
     "COMMODITY_SEARCH_RESULTS_ADDED","ITEM_SEARCH_RESULTS_ADDED",
     "AUCTION_HOUSE_AUCTION_CREATED","AUCTION_HOUSE_POST_WARNING","AUCTION_HOUSE_POST_ERROR",
+    "AUCTION_HOUSE_SHOW_ERROR","AUCTION_MULTISELL_FAILURE","OWNED_AUCTIONS_UPDATED",
+    "ADDON_ACTION_BLOCKED","ADDON_ACTION_FORBIDDEN","AUCTION_HOUSE_THROTTLED_MESSAGE_SENT",
+    "AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED",
     "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED","BAG_UPDATE_DELAYED","UI_ERROR_MESSAGE","PLAYER_REGEN_DISABLED",
 }) do events:RegisterEvent(name) end
 
-events:SetScript("OnEvent",function(self,event,arg)
+events:SetScript("OnEvent",function(self,event,arg,text)
     if event=="ADDON_LOADED" then
         if arg==NAME then A.Init() self:UnregisterEvent(event) end
     elseif event=="AUCTION_HOUSE_SHOW" then
@@ -444,12 +447,16 @@ events:SetScript("OnEvent",function(self,event,arg)
         if Q.state~="idle" then A.Stop("Combat started") end
     elseif event=="BAG_UPDATE_DELAYED" then
         if A.panel and A.panel:IsVisible() then U.dirty=true A.Draw() end
-    elseif Q.state~="idle" then A.AuctionEvent(event,arg) end
+    elseif Q.state~="idle" then A.AuctionEvent(event,arg,text) end
 end)
 
 SLASH_DAKAUTOLIST1="/dal"
 SLASH_DAKAUTOLIST2="/dakautolist"
-SlashCmdList.DAKAUTOLIST=function()
+SlashCmdList.DAKAUTOLIST=function(cmd)
+    if cmd and cmd:lower():match("^%s*last%s*$") then
+        print("|cff65d7c8Dak Auto List|r  "..A.LastPost())
+        return
+    end
     if A.open and A.lib then A.lib:SetSelected(NAME)
     else print("|cff65d7c8Dak Auto List|r  Visit an auctioneer, then open Auto List.") end
 end

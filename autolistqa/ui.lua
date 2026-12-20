@@ -62,3 +62,42 @@ Fire("AUCTION_HOUSE_SHOW")
 SlashCmdList.DAKAUTOLIST()
 assert(not selected(1) and A.db.items[1].keep==3)
 print("Dak Auto List tab, filters, rules, preview, posting and close/reopen passed")
+
+-- The visible Post button must still be enabled when the native call runs.
+-- Simulate an immediate blocked action and an immediate auction error.
+local h=C_AuctionHouse
+local post=h.PostCommodity
+local savedPrint,log=print,{}
+print=function(s) log[#log+1]=s end
+for _,kind in ipairs({"block","error","notification"}) do
+    Click("Rescan")
+    assert(not selected(1))
+    row("Copper Ore"):OnClick("LeftButton")
+    Click("Auto List")
+    tick()
+    Fire("COMMODITY_SEARCH_RESULTS_UPDATED",1)
+    h.PostCommodity=function(...)
+        assert(Find("Button","Post auction").enabled)
+        if kind=="block" then Fire("ADDON_ACTION_BLOCKED","DakAutoList","PostCommodity()")
+        elseif kind=="error" then Fire("AUCTION_HOUSE_SHOW_ERROR",10)
+        else
+            Fire("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT")
+            Fire("UI_ERROR_MESSAGE",123,"Unknown notification")
+            post(...)
+        end
+        return nil
+    end
+    Click("Post auction")
+    if kind=="notification" then
+        assert(A.Q.state=="posting" and #Posts==2)
+        Fire("AUCTION_HOUSE_AUCTION_CREATED",912)
+        tick()
+        assert(A.Q.posted==1)
+    else assert(A.Q.state=="idle" and #Posts==1 and A.Q.posted==0) end
+    SlashCmdList.DAKAUTOLIST("last")
+    local receipt=log[#log]
+    local expected=kind=="block" and "WoW blocked PostCommodity" or kind=="error" and "AH error 10" or "Auction created"
+    assert(receipt:find("Copper Ore",1,true) and receipt:find(expected,1,true))
+end
+print=savedPrint
+print("Direct button dispatch, synchronous error and /dal last diagnostics passed")

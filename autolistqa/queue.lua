@@ -115,6 +115,7 @@ AH.RequestMoreItemSearchResults,AH.RequestMoreCommoditySearchResults=more,more
 local function record(kind,loc,duration,qty,bid,unit)
     s.posts[#s.posts+1]={kind=kind,loc=loc,duration=duration,qty=qty,bid=bid,unit=unit}
     if not s.click then s.unauthorized=true end
+    if s.inside then s.inside() end
     if s.postError then error("Synthetic post failed") end
     return s.warning
 end
@@ -248,7 +249,7 @@ step(2)
 check(#s.posts==1,"No second automatic post")
 click()
 p=s.posts[2]
-check(#s.posts==2 and p.kind=="item" and p.bid==nil and p.unit==950 and p.qty==1 and
+check(#s.posts==2 and p.kind=="item" and p.bid==nil and p.unit==900 and p.qty==1 and
       p.duration==2 and p.loc.slot==2,"Single gear buyout only")
 A.AuctionEvent("AUCTION_HOUSE_AUCTION_CREATED",779)
 step()
@@ -463,7 +464,11 @@ for _,failure in ipairs({"warning","exception","timeout","server","chat","droppe
     ready()
     s.warning=failure=="warning"
     s.postError=failure=="exception"
-    click()
+    if s.postError then
+        local ok,err=pcall(click) -- simulate WoW catching an error at the UI boundary
+        s.click=false
+        assert(not ok and err:find("Synthetic post failed",1,true))
+    else click() end
     if failure=="server" then A.AuctionEvent("AUCTION_HOUSE_POST_ERROR") end
     if failure=="chat" then A.AuctionEvent("UI_ERROR_MESSAGE",44) end
     if failure=="dropped" then A.AuctionEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED") end
@@ -474,6 +479,141 @@ for _,failure in ipairs({"warning","exception","timeout","server","chat","droppe
     step()
     check(#s.posts==1 and not A.rows[1].selected and A.rows[1].finished and Q.posted==0,"Uncertain post: "..failure)
 end
+-- Reproduce the old immediate abort with a client that sends a nil return before
+-- reporting a created auction. An unrelated UI error cannot end this request.
+ready()
+s.warning=nil
+click()
+state("posting")
+A.AuctionEvent("UI_ERROR_MESSAGE",44,"Unrelated notification")
+A.AuctionEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED")
+state("posting")
+check(Q.posted==0 and #s.posts==1,"No success from nil or throttle alone")
+A.AuctionEvent("AUCTION_HOUSE_AUCTION_CREATED",910)
+step()
+check(Q.posted==1 and A.LastPost():find("Return nil",1,true),"Delayed confirmation")
+
+-- Realistic split stacks, preserving copper increments for a commodity. Detect
+-- any redraw or wrapping pcall between the button and the native post method.
+reset(stack(ore,20),stack(ore,20),stack(ore,20),stack(ore,20),stack(ore,13))
+s.results[ore]={offer(ore,1050,200)}
+run()
+update()
+local native,draw=AH.PostCommodity,A.Draw
+local redraw,wrapped=false,false
+A.Draw=function() redraw=true end
+AH.PostCommodity=function(...)
+    assert(not redraw,"Action UI was disabled before the click reached PostCommodity")
+    for level=2,12 do
+        local info=debug.getinfo(level,"f")
+        if not info then break end
+        if info.func==pcall then wrapped=true end
+    end
+    local answer=native(...)
+    A.AuctionEvent("AUCTION_HOUSE_AUCTION_CREATED",911)
+    return answer
+end
+click()
+A.Draw,AH.PostCommodity=draw,native
+step()
+check(not wrapped and redraw and Q.posted==1 and #s.posts==1 and s.posts[1].qty==93
+      and s.posts[1].unit==997,"Click-first split commodity sale with synchronous success")
+
+-- No whole-silver buyout inside the permitted undercut window. Never post a
+-- lower price to force a sale.
+reset(stack(helm,1))
+s.results[helm]={offer(helm,1050)}
+run()
+update(helm)
+step()
+check(Q.state=="idle" and #s.posts==0 and Q.skipped==1,"Impossible silver tick must hold")
+
+-- The popup can fire synchronously while Post* is on the stack. Only Blizzard
+-- may accept it. Test both posting signatures and cancellation cleanup.
+local function sellFrame()
+    return {CachePendingPost=function(self,...) self.pendingPost={n=select("#",...),...} end}
+end
+local cf,ifrm=sellFrame(),sellFrame()
+AuctionHouseFrame.CommoditiesSellFrame,AuctionHouseFrame.ItemSellFrame=cf,ifrm
+StaticPopup_Visible=function() return s.visibleWarning end
+ready()
+s.warning=true
+s.visibleWarning=true
+s.inside=function() A.AuctionEvent("AUCTION_HOUSE_POST_WARNING") end
+click()
+step(2)
+check(Q.state=="posting" and cf.pendingPost.n==4 and cf.pendingPost[3]==5 and cf.pendingPost[4]==950,
+      "Cache native commodity confirmation parameters")
+cf.pendingPost=nil
+step()
+A.AuctionEvent("AUCTION_HOUSE_AUCTION_CREATED",912)
+step()
+check(Q.posted==1 and #s.posts==1 and not Q.pending,"Only the native dialog may confirm")
+
+reset(stack(helm,1))
+s.warning=true
+run()
+update(helm)
+click()
+check(ifrm.pendingPost.n==5 and ifrm.pendingPost[3]==1 and ifrm.pendingPost[4]==nil
+    and ifrm.pendingPost[5]==900,"Native item confirmation keeps nil bid")
+step(2)
+check(Q.state=="idle" and not ifrm.pendingPost and Q.posted==0,"Cancelled warning cannot post")
+ready()
+local existing={}
+cf.pendingPost=existing
+click()
+check(Q.state=="idle" and cf.pendingPost==existing and #s.posts==0,"Preserve another seller's packet")
+cf.pendingPost=nil
+
+-- Specific synchronous errors must survive return to the calling handler.
+AuctionHouseUtil={GetErrorText=function(code) return code==10 and "Internal auction error" or "" end}
+for _,case in ipairs({
+    {"AUCTION_HOUSE_SHOW_ERROR",10,nil,"AH error 10 - Internal auction error"},
+    {"AUCTION_HOUSE_SHOW_ERROR",555,nil,"AH error 555"},
+    {"ADDON_ACTION_BLOCKED","DakAutoList","UNKNOWN()","WoW blocked PostCommodity"},
+    {"ADDON_ACTION_FORBIDDEN","AnotherAddon","PostCommodity()","AnotherAddon"},
+    {"AUCTION_MULTISELL_FAILURE",nil,nil,"Multi-sell failed"},
+    {"AUCTION_HOUSE_POST_ERROR",nil,nil,"WoW rejected the post"},
+}) do
+    ready()
+    s.inside=function() A.AuctionEvent(case[1],case[2],case[3]) end
+    click()
+    check(Q.state=="idle" and #s.posts==1 and Q.posted==0 and Q.message:find(case[4],1,true)
+        and A.LastPost():find(case[4],1,true),"Missing diagnostic: "..case[1])
+    step(20)
+    check(#s.posts==1,"Do not retry rejected or blocked post")
+end
+
+-- A fresh owned row, matching quantity, price and item, plus a bag reduction
+-- can corroborate a delayed or absent creation event. A lock alone cannot.
+AH.QueryOwnedAuctions=function() s.queries=(s.queries or 0)+1 end
+AH.GetOwnedAuctions=function() return s.owned or {} end
+ready()
+click()
+s.bags[0][1].isLocked=true
+step(2)
+check(not s.queries and Q.state=="posting","A locked bag slot is not a posted item")
+s.bags[0]={}
+step()
+step()
+check(s.queries==1 and Q.posted==0,"At most one fallback lookup")
+s.owned={{auctionID=301,itemKey=key(ore),quantity=5,status=0,buyoutAmount=999}}
+A.AuctionEvent("OWNED_AUCTIONS_UPDATED")
+state("posting")
+s.owned[1].buyoutAmount=950
+A.AuctionEvent("OWNED_AUCTIONS_UPDATED")
+step()
+check(Q.posted==1 and #s.posts==1,"Owned row matched with quantity decrease")
+ready()
+click()
+A.AuctionEvent("AUCTION_HOUSE_AUCTION_CREATED",nil)
+state("posting")
+s.bags[0]={}
+step(2)
+step()
+check(Q.posted==1 and not s.queries,"ID-less creation event plus exact inventory decrease")
+
 print=originalPrint
 check(not s.unauthorized,"No writes outside clicks")
 print(("Dak Auto List inventory and queue: %d checks passed"):format(total))

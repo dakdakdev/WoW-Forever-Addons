@@ -23,7 +23,8 @@ function A.Book(r)
     if not complete(r) then return nil,"Incomplete results" end
     local copper=try(AH.SupportsCopperValues)
     if copper==nil then return nil,"Unknown price tick" end
-    local m={tick=copper and 1 or 100,own=false,depth=0}
+    -- Forever can reject fractional silver on individual buyouts.
+    local m={tick=(r.commodity and copper) and 1 or 100,own=false,depth=0}
     local count,fetch,key=AH.GetNumItemSearchResults,AH.GetItemSearchResultInfo,r.key
     if r.commodity then count,fetch,key=AH.GetNumCommoditySearchResults,AH.GetCommoditySearchResultInfo,r.id end
     local n=try(count,key)
@@ -55,14 +56,51 @@ function A.Book(r)
     return m
 end
 
+-- A post is never retried here. Keep an in-memory receipt even after the tab closes.
+local function clean(value)
+    if issecretvalue and issecretvalue(value) then return end
+    if type(value)=="string" and value~="" then
+        return value:gsub("[\r\n]"," "):gsub("|",""):sub(1,155)
+    end
+end
+
+local function note(text)
+    local p=Q.pending
+    if p and #p.trace<18 then
+        p.trace[#p.trace+1]=("%.2fs %s"):format(GetTime()-p.start,text)
+    end
+end
+
+local function releaseReceipt(result)
+    local p=Q.pending
+    if not p then return end
+    -- A cancelled native popup may leave its arguments in the sell frame.
+    -- Only remove our own exact packet, never one prepared by another seller.
+    if p.packet and p.frame.pendingPost==p.packet then p.frame.pendingPost=nil end
+    p.result=("%.2fs %s"):format(GetTime()-p.start,result)
+    p.frame,p.packet=nil,nil
+    Q.pending=nil
+end
+
+function A.LastPost()
+    local p=Q.receipt
+    if not p then return "No posting attempt since login or reload." end
+    return p.description.."  /  "..table.concat(p.trace,"  /  ").."  /  "..(p.result or "Waiting")
+end
+
 function A.Stop(message)
     local r=Q.row
     if r and not r.finished then r.status="Stopped" end
     if Q.state=="posting" and r and not r.finished then
         r.selected,r.finished=false,true
-        r.status="Verify in Auctions"
-        message="Post unconfirmed. Check Auctions before retrying."
-        print("|cff65d7c8Dak Auto List|r  "..message)
+        r.status=message or "No confirmation"
+        local p=Q.pending
+        if p and p.error and not r.status:find(p.error,1,true) then
+            r.status=r.status.." ("..p.error..")"
+        end
+        releaseReceipt(r.status)
+        message=r.name.." - "..r.status
+        print("|cff65d7c8Dak Auto List|r  "..message..". Check Auctions before retrying. /dal last")
     end
     Q.row,Q.quote,Q.todo=nil,nil,nil
     change("idle",message)
@@ -184,6 +222,86 @@ local function send(r)
     if not ok then finish("Search request failed") end
 end
 
+-- Count actual contents, including locked copies. A temporary lock is not a sale.
+local function countCarried(id)
+    local count=0
+    for bag=0,(NUM_BAG_SLOTS or 4) do
+        for slot=1,C_Container.GetContainerNumSlots(bag) do
+            local info=C_Container.GetContainerItemInfo(bag,slot)
+            if info and info.itemID==id then count=count+info.stackCount end
+        end
+    end
+    return count
+end
+
+local function confirm(reason)
+    releaseReceipt(reason)
+    finish("Posted",true)
+end
+
+local function verifyChangedBags(p)
+    if countCarried(Q.row.id)~=p.before-Q.quote.qty then return false end
+    if p.created then
+        confirm("Created event and exact bag change")
+        return true
+    end
+    if not p.ownedUpdated then return false end
+    -- A matching entry in a freshly requested list plus the exact inventory
+    -- decrease can corroborate a missing event. Neither alone is sufficient.
+    local r,q=Q.row,Q.quote
+    for _,entry in ipairs(try(AH.GetOwnedAuctions) or {}) do
+        if entry.itemKey and entry.auctionID and entry.auctionID>0 and entry.status==0
+           and entry.quantity==q.qty and entry.itemKey.itemID==r.id
+           and (r.commodity or A.SameKey(r.key,entry.itemKey))
+           and (not r.variant or (entry.itemLink and try(C_Item.GetItemNameByID,entry.itemLink)==r.name))
+           and (entry.buyoutAmount==q.unit or (r.commodity and entry.buyoutAmount==q.gross)) then
+            confirm("Verified in Auctions and bags")
+            return true
+        end
+    end
+    return false
+end
+
+local function watchPost(age)
+    local p=Q.pending
+    if not p then A.Stop("Missing post details") return end
+    if not p.returned then
+        A.Stop("WoW interrupted "..p.method.." before it returned")
+        return
+    end
+    if p.packet and p.frame.pendingPost==p.packet then
+        if age>30 then A.Stop("Confirmation expired") return end
+        if age>1 and StaticPopup_Visible and not StaticPopup_Visible("AUCTION_HOUSE_POST_WARNING") then
+            A.Stop("Confirmation closed")
+        end
+        return
+    elseif p.packet then
+        p.packet,p.frame=nil,nil
+        Q.since=GetTime()
+        Q.message="Waiting for auction confirmation"
+        note("Native dialog completed")
+        A.Draw()
+        return
+    end
+    if age>=15 then
+        if verifyChangedBags(p) then return end
+        if countCarried(Q.row.id)==p.before then
+            A.Stop("No creation event in 15s. Bag count unchanged")
+        else A.Stop("No creation event in 15s. Bag count changed") end
+        return
+    end
+    if age>=1 and (not p.checked or GetTime()-p.checked>=0.5) then
+        p.checked=GetTime()
+        if verifyChangedBags(p) then return end
+        if not p.asked and countCarried(Q.row.id)==p.before-Q.quote.qty and AH.QueryOwnedAuctions
+            and try(AH.IsThrottledMessageSystemReady) then
+            p.asked=true
+            note("Checking Auctions")
+            try(AH.QueryOwnedAuctions,{{sortOrder=Enum.AuctionHouseSortOrder.Price,reverseSort=false}})
+        end
+    end
+end
+
 function A.Step()
     if Q.state=="idle" then return end
     if not active() or InCombatLockdown() then A.Stop("Queue stopped") return end
@@ -191,7 +309,7 @@ function A.Step()
     local age=t-Q.since
     if Q.state=="advance" then advance()
     elseif Q.state=="posting" then
-        if age>15 then A.Stop("Check Auctions") end
+        watchPost(age)
     elseif Q.state=="ready" then
         if age>=12 then
             Q.quote=nil
@@ -248,25 +366,99 @@ function A.ClickPost()
             return
         end
     end
-    change("posting","Waiting for auction confirmation")
-    local ok,warning
+    -- Never overwrite another pending confirmation. Blizzard checks the
+    -- commodity frame first even if the next post is a single item.
+    local cf,ifrm=AuctionHouseFrame.CommoditiesSellFrame,AuctionHouseFrame.ItemSellFrame
+    if (cf and cf.pendingPost) or (ifrm and ifrm.pendingPost) then
+        A.Stop("Resolve the existing Sell confirmation first")
+        return
+    end
+    local method=r.commodity and "PostCommodity" or "PostItem"
+    local p={method=method,start=GetTime(),before=countCarried(r.id),trace={},
+        description=("Beta 2   %s   %s (%d) x%d at %s, %dh"):format(
+            method,r.name,r.id,q.qty,A.Money(q.unit),A.hours[q.duration])}
+    Q.pending,Q.receipt=p,p
+    -- Lock the queue logically first so a synchronous event can find this request.
+    -- The hardware click must reach the native call before any button redraw.
+    Q.state,Q.since,Q.message="posting",p.start,"Waiting for auction confirmation"
+    local needsConfirmation
     if r.commodity then
-        ok,warning=pcall(AH.PostCommodity,r.loc,q.duration,q.qty,q.unit)
+        needsConfirmation=C_AuctionHouse.PostCommodity(r.loc,q.duration,q.qty,q.unit)
     else
-        ok,warning=pcall(AH.PostItem,r.loc,q.duration,1,nil,q.unit)
+        needsConfirmation=C_AuctionHouse.PostItem(r.loc,q.duration,1,nil,q.unit)
     end
-    if Q.state=="posting" and (not ok or warning~=false) then
-        -- Do not accept server warnings or issue automatic retries.
-        A.Stop("Post requires manual verification")
+    if Q.pending~=p then return end
+    p.returned=true
+    note("Return "..tostring(needsConfirmation))
+    if needsConfirmation then
+        local frame=ifrm
+        if r.commodity then frame=cf end
+        if not frame or not frame.CachePendingPost then
+            A.Stop("WoW requested confirmation. Use the Sell tab")
+            return
+        end
+        -- The standard dialog's Accept button is the only path to ConfirmPost.
+        if r.commodity then
+            frame:CachePendingPost(r.loc,q.duration,q.qty,q.unit)
+        else
+            frame:CachePendingPost(r.loc,q.duration,1,nil,q.unit)
+        end
+        p.frame,p.packet=frame,frame.pendingPost
+        Q.message="Accept or cancel Blizzard's posting confirmation."
     end
+    A.Draw()
 end
 
-function A.AuctionEvent(event,arg)
+function A.AuctionEvent(event,arg,text)
+    local p=Q.pending
+    if not p then
+        if event=="AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" and
+           (Q.state=="waiting" or Q.state=="more") then A.Stop("AH dropped a search. Try again.") end
+        A.Results(event,arg)
+        return
+    end
     if event=="AUCTION_HOUSE_AUCTION_CREATED" then
-        if Q.state=="posting" and type(arg)=="number" and arg>0 then finish("Posted",true) end
-    elseif event=="AUCTION_HOUSE_POST_ERROR" or event=="AUCTION_HOUSE_POST_WARNING"
-        or event=="AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then
-        if Q.state~="idle" then A.Stop("Auction house interrupted the queue") end
-    elseif event=="UI_ERROR_MESSAGE" and Q.state=="posting" then A.Stop("Post interrupted")
-    else A.Results(event,arg) end
+        if issecretvalue and issecretvalue(arg) then arg=nil end
+        if type(arg)=="number" and arg>0 then
+            confirm("Auction created")
+        else
+            p.created=true
+            note("Created event without ID")
+            verifyChangedBags(p)
+        end
+    elseif event=="AUCTION_HOUSE_SHOW_ERROR" then
+        local reason=clean(try(AuctionHouseUtil and AuctionHouseUtil.GetErrorText,arg))
+        local code=(issecretvalue and issecretvalue(arg)) and "?" or tostring(arg)
+        A.Stop(("AH error %s%s"):format(code,reason and (" - "..reason) or ""))
+    elseif event=="AUCTION_HOUSE_POST_ERROR" or event=="AUCTION_MULTISELL_FAILURE" then
+        A.Stop(event=="AUCTION_HOUSE_POST_ERROR" and "WoW rejected the post" or "Multi-sell failed")
+    elseif event=="AUCTION_HOUSE_POST_WARNING" then
+        note("Blizzard confirmation requested")
+    elseif event=="ADDON_ACTION_BLOCKED" or event=="ADDON_ACTION_FORBIDDEN" then
+        local addon,fn=clean(arg),clean(text)
+        note("Action blocked - "..(addon or "?").." "..(fn or "?"))
+        if addon=="DakAutoList" or (fn and fn:find(p.method,1,true)) then
+            A.Stop("WoW blocked "..p.method.." ("..(addon or "unknown addon")..")")
+        end
+    elseif event=="UI_ERROR_MESSAGE" then
+        -- A generic error can be unrelated to selling. Keep its text while
+        -- continuing to wait for the authoritative auction event.
+        p.error=clean(text) or clean(arg)
+        if p.error then
+            note("UI error "..p.error)
+            Q.message="WoW - "..p.error
+            if p.returned then A.Draw() end
+        end
+    elseif event=="OWNED_AUCTIONS_UPDATED" and p.asked then
+        p.ownedUpdated=true
+        verifyChangedBags(p)
+    elseif event=="AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then
+        note("AH dropped a request")
+        Q.message="AH dropped a request. Waiting for confirmation."
+        if p.returned then A.Draw() end
+    elseif event=="AUCTION_HOUSE_THROTTLED_MESSAGE_SENT" then
+        note("Request sent")
+    elseif event=="AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED" then
+        note("Response received")
+    end
 end
