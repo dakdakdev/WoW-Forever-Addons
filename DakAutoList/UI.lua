@@ -2,6 +2,13 @@ local NAME,A=...
 local Q=A.Q
 local U={buttons={},offset=0,filter="",selectedOnly=false}
 local teal,gold,muted,white,coral="65d7c8","f6ce83","a4b6c8","eaf1f7","ff9988"
+local lilac="dbb6ff"
+-- Use the same right edges for the headers and the recycled row controls.
+local columns={
+    {"qty",208,36,"QTY"}, {"vendor",251,71,"VENDOR"}, {"last",330,71,"AH PRICE"},
+    {"de",409,71,"DE AVG"}, {"med",488,71,"14D MEDIAN"}, {"ask",567,71,"ASK EACH"},
+}
+local adviceX=648
 local function rgb(hex)
     return tonumber(hex:sub(1,2),16)/255,tonumber(hex:sub(3,4),16)/255,tonumber(hex:sub(5,6),16)/255
 end
@@ -89,6 +96,7 @@ local function tooltip(b)
     tip:SetText(r.link)
     local function line(l,v) tip:AddDoubleLine(l,tostring(v),0.65,0.76,0.84,1,1,1) end
     line("In bags / to list",r.count.." / "..r.qty)
+    if r.reagents then line("In equipped reagent bag",r.reagents) end
     line("Vendor / unit",A.Money(r.vendor))
     line("Entered cost / unit",r.cost>0 and A.Money(r.cost) or "None (loot)")
     if r.price then line("Auctionator / unit",A.Money(r.price).."  ("..(r.age or "?").."d old)") end
@@ -97,13 +105,33 @@ local function tooltip(b)
         line("Latest 3 scan days",A.Money(r.recent))
     end
     if r.live then line("Live low / unit",A.Money(r.live)) end
+    local d=b.comparison
+    if d then
+        line(r.quote and "Buyout / unit" or "Estimated ask / unit",A.Money(d.unit))
+        line("Vendor for "..r.qty,A.Money(d.vendor))
+        line(("AH after %d%% fee for %d"):format(d.cut or A.cut or 15,r.qty),A.Money(d.net))
+        if d.vendor==d.net then
+            tip:AddLine("Vendor and AH pay the same.",1,.65,.6)
+        else
+            line(d.vendor>d.net and "Vendor pays more by" or "AH pays more by",A.Money(math.abs(d.net-d.vendor)))
+        end
+        if d.strength and d.vendor<d.net then
+            tip:AddLine(("Vendor pays %.1f%% of AH net, with no wait."):format(100*d.vendor/d.net),1,.65,.6)
+        end
+    end
+    if r.de then
+        line("Disenchant / item (average net)",A.Money(r.de))
+        tip:AddLine("Estimated material sales after undercut and fees. Drops vary.",.85,.72,1,true)
+    elseif r.deUnknown then
+        tip:AddLine(r.deUnknown=="unpriced" and "DE needs recent, stable Auctionator prices for all possible materials."
+            or "The disenchant yield for this item is uncertain.",1,.72,.5,true)
+        tip:AddLine("Right-click to skip the DE check for this item.",1,.8,.48,true)
+    elseif r.ignoreDE then tip:AddLine("DE check disabled for this item.",1,.8,.48,true) end
     if r.dep then line("Deposit for this quantity",A.Money(r.dep)) end
     if r.quote then
-        line("Buyout / unit",A.Money(r.quote.unit))
-        line("Net if sold",A.Money(r.quote.net))
-        line("Above cost or vendor, less buffer",A.Money(r.quote.gain))
+        line("Gain over best alternative, less buffer",A.Money(r.quote.gain))
     end
-    if r.hold or r.status then tip:AddLine(r.hold or r.status,1,0.77,0.5,true) end
+    if r.hold or r.status or b.reason then tip:AddLine(r.hold or r.status or b.reason,1,0.77,0.5,true) end
     if r.manual then tip:AddLine("Excluded from bulk selection. Check individually.",1,0.8,0.48,true) end
     tip:AddLine("Right-click for item rules.",0.4,0.84,0.78)
     tip:Show()
@@ -128,14 +156,16 @@ local function makeRow(p,i)
     b.check:EnableMouse(false)
     b.icon=box(b:CreateTexture(nil,"ARTWORK"),32,3,24,24)
     b.icon:SetTexCoord(.06,.94,.06,.94)
-    b.name=label(b,63,5,165)
-    b.qty=label(b,230,5,44,"",white,nil,"RIGHT")
-    b.last=label(b,281,5,94,"",muted,nil,"RIGHT")
-    b.med=label(b,381,5,88,"",muted,nil,"RIGHT")
-    b.ask=label(b,475,5,88,"",gold,nil,"RIGHT")
-    b.status=label(b,577,5,177,"",muted,"GameFontHighlightSmall")
-    b:SetScript("OnEnter",tooltip)
-    b:SetScript("OnLeave",function() GameTooltip:Hide() end)
+    b.name=label(b,61,5,144)
+    for _,col in ipairs(columns) do
+        local market=col[1]=="last"
+        b[col[1]]=label(b,col[2],market and -2 or 5,col[3],"",white,nil,"RIGHT")
+        if market then b.net=label(b,col[2],11,col[3],"",muted,"GameFontHighlightSmall","RIGHT") end
+    end
+    b.advice=label(b,adviceX,-2,106,"",white,"GameFontHighlightSmall")
+    b.status=label(b,adviceX,11,106,"",muted,"GameFontHighlightSmall")
+    b:SetScript("OnEnter",function(self) U.hover=self tooltip(self) end)
+    b:SetScript("OnLeave",function() U.hover=nil GameTooltip:Hide() end)
     b:SetScript("OnClick",function(self,mouse)
         if Q.state~="idle" or not self.data then return end
         if mouse=="RightButton" then U.Edit(self.data) else toggle(self.data) end
@@ -143,30 +173,74 @@ local function makeRow(p,i)
     return b
 end
 
-local function paintRow(b,r,i,busy)
+local function priceCell(cell,value,color)
+    local text=A.Money(value)
+    if GameFontHighlight and GameFontHighlightSmall then
+        cell:SetFontObject(#text>9 and GameFontHighlightSmall or GameFontHighlight)
+        cell:SetJustifyH("RIGHT")
+    end
+    cell:SetText(text)
+    tint(cell,value and color or muted)
+end
+
+local function paintRow(b,r,i,busy,c)
     b.data=r
+    b.comparison,b.reason=nil,nil
     b:SetShown(r~=nil)
-    if not r then return end
+    if not r then
+        if U.hover==b then U.hover=nil GameTooltip:Hide() end
+        return
+    end
+    local d=A.VendorComparison(r,c,r.tick)
+    local advice,reason=A.Advice(r,d,c)
+    b.comparison,b.reason=d,reason
+    local red=d and d.strength
     b.check:SetChecked(r.selected or false)
     b.check:SetEnabled(not busy and not r.finished and not r.hold)
-    b.bg:SetColorTexture(rgb(Q.row==r and "254451" or r.selected and "18393b" or i%2==0 and "192634" or "141f2b"))
+    if red then
+        -- At 95% the muted red is already visible. At parity it reaches full strength.
+        local selected=Q.row==r and .09 or r.selected and .055 or 0
+        b.bg:SetColorTexture(.29+.24*red+selected,.13-.04*red+selected,.17-.04*red+selected)
+    else
+        b.bg:SetColorTexture(rgb(Q.row==r and "254451" or r.selected and "18393b" or i%2==0 and "192634" or "141f2b"))
+    end
     b.icon:SetTexture(r.icon)
     b.icon:SetDesaturated(r.hold~=nil)
     b.name:SetText(r.name)
     local rarity=ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[r.quality]
-    if rarity and not r.hold then b.name:SetTextColor(rarity.r,rarity.g,rarity.b)
+    if red then tint(b.name,white)
+    elseif rarity and not r.hold then b.name:SetTextColor(rarity.r,rarity.g,rarity.b)
     else tint(b.name,r.hold and muted or white) end
     b.qty:SetText(r.qty)
-    b.last:SetText(A.Money(r.live or r.price))
-    tint(b.last,r.live and teal or muted)
-    b.med:SetText(A.Money(r.median))
-    b.ask:SetText(A.Money(r.quote and r.quote.unit))
-    local text=r.status or r.hold or (r.manual and "Select individually" or r.keep>0 and ("Keeping "..r.keep)
+    priceCell(b.vendor,r.vendor,red and "ffdbd5" or white)
+    priceCell(b.last,r.live or r.price,r.live and teal or red and white or muted)
+    local each=d and A.Money(math.floor(d.net/r.qty+.5))
+    b.net:SetText(each and (#each>9 and each or "Net "..each) or "")
+    tint(b.net,red and "ffdbd5" or white)
+    priceCell(b.med,r.median,red and "ced9e3" or muted)
+    priceCell(b.de,r.de,lilac)
+    if r.deUnknown then b.de:SetText("?") tint(b.de,gold)
+    elseif r.ignoreDE then b.de:SetText("Off") end
+    priceCell(b.ask,r.quote and r.quote.unit,gold)
+    local text=r.status or r.hold or reason or (r.manual and "Select manually" or r.keep>0 and ("Keeping "..r.keep)
         or r.cost>0 and ("Cost "..A.Money(r.cost)) or "Loot")
-    if Q.row==r and Q.state~="ready" then text=Q.state=="posting" and "Posting..." or Q.state=="expired" and "Expired" or "Checking..." end
+    local adviceColor=advice=="AH" and teal or advice=="Disenchant" and lilac or
+        (advice=="Vendor" or advice=="Vendor close") and "ffdbd5" or gold
+    if r.status=="Posted" then advice,adviceColor,text="Posted",teal,A.Money(r.quote and r.quote.net).." net"
+    elseif Q.row==r and Q.state~="ready" then
+        advice,adviceColor=Q.state=="posting" and "Posting..." or Q.state=="expired" and "Expired" or "Checking...",gold
+        text=""
+    elseif r.status and r.status~="Ready to post" and r.status~="Preview passed" and r.status~=reason then
+        advice,adviceColor="Review",gold
+    elseif advice=="AH" then advice=r.quote and "AH" or "AH estimate"
+    elseif advice=="Vendor" or advice=="Disenchant" then text=r.live and "Live comparison" or "Scan estimate"
+    elseif advice=="Vendor close" then text=("Vendor %.1f%%"):format(d.vendor*100/d.net) end
+    b.advice:SetText(advice)
+    tint(b.advice,adviceColor)
     b.status:SetText(text)
     tint(b.status,(r.status=="Posted" or r.status=="Preview passed" or r==Q.row) and teal or
-        (r.status or r.hold) and coral or r.manual and gold or muted)
+        red and white or (r.status or r.hold) and coral or r.manual and gold or muted)
+    if U.hover==b then tooltip(b) end
 end
 
 function A.Draw()
@@ -182,7 +256,7 @@ function A.Draw()
         end
     end
     U.offset=math.floor(math.max(0,math.min(U.offset,last)))
-    for i,b in ipairs(U.buttons) do paintRow(b,view[i+U.offset],i,busy) end
+    for i,b in ipairs(U.buttons) do paintRow(b,view[i+U.offset],i,busy,c) end
     U.empty:SetShown(#view==0)
     U.up:SetEnabled(U.offset>0)
     U.down:SetEnabled(U.offset<last)
@@ -203,7 +277,7 @@ function A.Draw()
     U.action:SetEnabled((not busy and n>0) or Q.state=="ready" or Q.state=="expired")
     U.action:SetText(not busy and "Auto List" or Q.state=="ready" and "Post auction" or
         Q.state=="expired" and "Refresh quote" or Q.state=="posting" and "Posting..." or "Checking...")
-    U.hint:SetText(c.strict and "Unit cost required. Right-click an item to set it." or "No cost means loot. Right-click to set cost, keep count or never sell.")
+    U.hint:SetText(c.strict and "Unit cost required. Right-click an item to set it." or "Red means vendor pays at least 95% of AH net. Right-click for cost, keep count or protections.")
     if busy then
         U.title:SetText(("%s %d / %d    %s"):format(Q.preview and "Preview" or "Queue",Q.index,#Q.todo,Q.row and Q.row.name or ""))
         if Q.quote then
@@ -250,6 +324,8 @@ local function editor(p)
     end)
     local toggleBox=box(CreateFrame("CheckButton",nil,card,"UICheckButtonTemplate"),19,267,28,28)
     local caption=label(card,50,271,430)
+    local skipDE=box(CreateFrame("CheckButton",nil,card,"UICheckButtonTemplate"),19,226,28,28)
+    local deCaption=label(card,50,230,430,"Skip DE comparison for this item",gold)
     local note=label(card,24,303,462,"",teal,"GameFontHighlightSmall")
     local function close()
         for _,field in ipairs(fields) do field.value:ClearFocus() end
@@ -278,6 +354,7 @@ local function editor(p)
                 return
             end
             v.ignore=toggleBox:GetChecked() or false
+            v.ignoreDE=current.gear and skipDE:GetChecked() or false
             A.db.items[current.id]=v
         else
             v.duration=duration
@@ -292,6 +369,7 @@ local function editor(p)
     U.Edit=function(r)
         if Q.state~="idle" then return end
         U.search:ClearFocus()
+        U.hover=nil
         GameTooltip:Hide()
         option,current=r and itemFields or ruleFields,r
         local values=r and (A.db.items[r.id] or {}) or A.db
@@ -308,6 +386,10 @@ local function editor(p)
             end
         end
         cycle:SetShown(not r)
+        local showDE=r and (r.de~=nil or r.deUnknown~=nil or r.ignoreDE==true) or false
+        skipDE:SetShown(showDE)
+        deCaption:SetShown(showDE)
+        skipDE:SetChecked(showDE and values.ignoreDE or false)
         duration=A.db.duration
         cycle:SetText("Duration   "..A.hours[duration].." hours")
         toggleBox:SetChecked(r and values.ignore or (not r and values.strict) or false)
@@ -367,10 +449,10 @@ local function create()
     U.scan=button(p,485,35,86,"Rescan",function() refresh(true) end)
     U.range=label(p,580,37,192,"",muted,nil,"RIGHT")
     label(p,19,63,190,"BAG ITEM",gold,"GameFontHighlightSmall")
-    for _,d in ipairs({{238,44,"QTY"},{289,94,"SCAN / LIVE"},{389,88,"14D MEDIAN"},{483,88,"ASK EACH"}}) do
-        label(p,d[1],63,d[2],d[3],gold,"GameFontHighlightSmall","RIGHT")
+    for _,d in ipairs(columns) do
+        label(p,8+d[2],63,d[3],d[4],gold,"GameFontHighlightSmall","RIGHT")
     end
-    label(p,585,63,171,"STATUS",gold,"GameFontHighlightSmall")
+    label(p,8+adviceX,63,106,"ADVICE",gold,"GameFontHighlightSmall")
     for i=1,9 do U.buttons[i]=makeRow(p,i) end
     U.empty=label(p,15,203,745,"No matching items. Clear the filter or rescan once bag items have loaded.",muted,nil,"CENTER")
     local function scroll(n) U.offset=U.offset+n A.Draw() end
@@ -402,6 +484,7 @@ local function create()
         refresh(false)
     end)
     p:SetScript("OnHide",function()
+        U.hover=nil
         if Q.state~="idle" then A.Stop("Tab closed") end
         U.close()
         U.search:ClearFocus()

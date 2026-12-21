@@ -19,7 +19,7 @@ def test_addon(zipped=None):
     toc = source[NAME + ".toc"].decode()
     assert "## Dependencies: Auctionator" in toc and "## Interface: 16001" in toc
     modules = [line.strip() for line in toc.splitlines() if line.endswith(".lua")]
-    assert modules == ["Pricing.lua", "Inventory.lua", "Queue.lua", "UI.lua"]
+    assert modules == ["Pricing.lua", "Disenchant.lua", "Inventory.lua", "Queue.lua", "UI.lua"]
     assert set(source) == {*modules, NAME + ".toc", "LICENSE", "README.md"}
     for suite in ("pricing", "queue", "ui"):
         lua = LuaRuntime(unpack_returned_tuples=True)

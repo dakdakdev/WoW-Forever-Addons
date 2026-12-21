@@ -1,6 +1,6 @@
 # Dak Auto List
 
-**WoW Forever · 0.1.0 Beta 2 · Requires Auctionator**
+**WoW Forever · 0.1.0 Beta 3 · Requires Auctionator**
 
 Back at the auction house with five stacks of ore and a few greens? Choose what to sell, set aside the ore you want to keep, and preview the prices. The addon checks each item against the current market and your Auctionator history. You approve each auction with a click.
 
@@ -15,11 +15,28 @@ Back at the auction house with five stacks of ore and a few greens? Choose what 
 
 For a first test, choose one inexpensive material and compare Preview with the regular Sell tab. The beta has been tested against simulated game events. Live client behavior still needs verification.
 
+## Reading the list
+
+**Qty** includes eligible stacks in the backpack, ordinary bags and equipped reagent bag, minus your keep count. Hover to see how many are in the reagent bag. Bank stock stays out of the total.
+
+| Column | What to compare |
+| --- | --- |
+| Vendor | Guaranteed sale value per item. |
+| AH Price | The last Auctionator price in gray or the latest live low in teal. The second line shows estimated proceeds per item after the undercut and AH fee, rounded to copper. Hover for exact totals. |
+| DE Avg | Expected net value of the materials from disenchanting one item. A dash means the comparison does not apply. A question mark means the estimate is unknown. |
+| 14D Median | The median of daily low prices from the past 14 days. |
+| Ask Each | The unit buyout once the item passes a live check. |
+| Advice | A suggested choice or a reason to hold the item. Preview checks the live market before you decide. |
+
+**Red starts when the vendor pays 95% of estimated AH net** and grows stronger until the vendor matches or beats it. For example, if the auction would pay 1g after fees, the warning starts at 95s. The comparison uses the whole quantity to avoid rounding errors. A red row can still be previewed if it clears the initial checks.
+
+**Disenchant** is an average for eligible gear on characters who know the spell. A single roll can pay much less. The addon uses the Dak UI yield model with Auctionator prices for each possible material, applying the undercut and AH cut to material sales. Some yield brackets rely on Classic estimates. It asks you to review a DE lead of 5% or less. Missing, stale or unusually volatile material prices and uncertain yields hold the item. To compare only vendor and AH for that item ID, right-click it and enable **Skip DE comparison for this item**. This setting persists on the character. The addon never sells to a vendor or disenchants anything.
+
 ## What counts as a good price?
 
 **Rules** starts at a 5% undercut, 8 hours, 10% minimum gain over the cost basis, 1 silver minimum gain per auction, 1 gold cash reserve and an 80% history floor. Set a preferred undercut from 5% to 10%. The closest valid price increment within that range wins. Commodities keep copper precision where supported. Individual auctions use whole silver to avoid rejected buyouts. An item with no valid increment stays in your bags.
 
-The basis is the higher of the vendor price and your entered cost, multiplied by the quantity. **Net** estimates what you receive after the AH cut if the entire listing sells. **Gain** subtracts the basis and one full deposit from net. That buffer covers one failed listing. The deposit on a successful listing is returned. Additional cancellations or expirations can still cost money.
+The basis is the highest of the vendor price, your entered cost and the applicable DE estimate, multiplied by the quantity. **Net** estimates what you receive after the AH cut if the entire listing sells. **Gain** subtracts the basis and one full deposit from net. That buffer covers one failed listing. The deposit on a successful listing is returned. Additional cancellations or expirations can still cost money.
 
 For example, ten items listed at 9s50c each bring in about 90s25c after a 5% fee. With a 5s unit cost and a 2s total deposit, the buffered gain is 38s25c.
 

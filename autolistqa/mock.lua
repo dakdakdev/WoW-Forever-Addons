@@ -1,11 +1,16 @@
 -- Minimal widget and auction fixtures. Unknown widget methods are errors.
 Frames,Events,SlashCmdList={}, {}, {}
 local W={}
-for _,name in ipairs({"SetColorTexture","SetAllPoints","SetTextColor","SetJustifyH","SetWordWrap",
+for _,name in ipairs({"SetAllPoints","SetTextColor","SetJustifyH","SetWordWrap",
     "SetAutoFocus","SetMaxLetters","SetTexCoord","SetAlpha","SetTexture","SetDesaturated",
-    "RegisterForClicks","EnableMouse","EnableMouseWheel","ClearFocus","SetOwner","AddLine","AddDoubleLine"}) do
+    "RegisterForClicks","EnableMouse","EnableMouseWheel","ClearFocus","AddLine"}) do
     W[name]=function() end
 end
+function W:SetColorTexture(r,g,b) self.red,self.green,self.blue=r,g,b end
+function W:SetOwner(owner) self.owner=owner self.lines={} end
+function W:AddDoubleLine(left,right) self.lines[left]=right end
+GameFontHighlight,GameFontHighlightSmall={},{}
+function W:SetFontObject(font) self.font=font end
 function W:SetPoint(anchor,x,y) self.x=x self.y=y end
 function W:SetSize(w,h) self.width,self.height=w,h end
 function W:SetFrameLevel(n) self.level=n end

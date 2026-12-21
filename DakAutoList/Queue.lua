@@ -21,10 +21,9 @@ end
 -- actual buyout, without excluding an inconvenient first price and pricing off the next one.
 function A.Book(r)
     if not complete(r) then return nil,"Incomplete results" end
-    local copper=try(AH.SupportsCopperValues)
-    if copper==nil then return nil,"Unknown price tick" end
-    -- Forever can reject fractional silver on individual buyouts.
-    local m={tick=(r.commodity and copper) and 1 or 100,own=false,depth=0}
+    local tick=A.PriceTick(r.commodity,try(AH.SupportsCopperValues))
+    if not tick then return nil,"Unknown price tick" end
+    local m={tick=tick,own=false,depth=0}
     local count,fetch,key=AH.GetNumItemSearchResults,AH.GetItemSearchResultInfo,r.key
     if r.commodity then count,fetch,key=AH.GetNumCommoditySearchResults,AH.GetCommoditySearchResultInfo,r.id end
     local n=try(count,key)
@@ -178,7 +177,7 @@ local function process()
     if not now then finish(why) return end
     local book,reason=A.Book(now)
     if not book then finish(reason) return end
-    r.live=book.low
+    r.live,r.tick=book.low,book.tick
     if bulkReview(now,book) then return end
     local q,hold=A.Quote(now,book,A.Config())
     if not q then finish(hold) return end
@@ -205,7 +204,7 @@ function A.Results(event,arg)
         or not A.SameKey(arg,r.key) then return end
     if Q.state=="ready" then
         Q.quote=nil
-        r.status,r.quote=nil,nil
+        r.status,r.quote,r.live=nil,nil,nil
         change("send","Market changed. Refreshing.")
     elseif complete(r) then process()
     elseif Q.pages>=8 then finish("Too many result pages")
@@ -225,8 +224,8 @@ end
 -- Count actual contents, including locked copies. A temporary lock is not a sale.
 local function countCarried(id)
     local count=0
-    for bag=0,(NUM_BAG_SLOTS or 4) do
-        for slot=1,C_Container.GetContainerNumSlots(bag) do
+    for bag=0,A.LastCarriedBag() do
+        for slot=1,(C_Container.GetContainerNumSlots(bag) or 0) do
             local info=C_Container.GetContainerItemInfo(bag,slot)
             if info and info.itemID==id then count=count+info.stackCount end
         end
@@ -313,7 +312,7 @@ function A.Step()
     elseif Q.state=="ready" then
         if age>=12 then
             Q.quote=nil
-            Q.row.status,Q.row.quote=nil,nil
+            Q.row.status,Q.row.quote,Q.row.live=nil,nil,nil
             change("expired","Quote expired. Refresh to continue.")
         end
     elseif Q.state=="expired" then return
@@ -342,7 +341,7 @@ function A.ClickPost()
     if Q.state~="ready" or not active() or InCombatLockdown() then return end
     if GetTime()-Q.since>=12 then
         Q.quote=nil
-        Q.row.status,Q.row.quote=nil,nil
+        Q.row.status,Q.row.quote,Q.row.live=nil,nil,nil
         change("send","Refreshing expired quote")
         return
     end
@@ -352,13 +351,15 @@ function A.ClickPost()
         return
     end
     local r,reason=A.Recheck(Q.row)
-    if not r then finish(reason) return end
+    if not r then Q.row.quote=nil finish(reason) return end
     local book,why=A.Book(r)
-    if not book then finish(why) return end
+    if not book then Q.row.quote,Q.row.live=nil,nil finish(why) return end
+    Q.row.live,Q.row.tick=book.low,book.tick
+    Q.row.quote=nil
     if bulkReview(r,book) then return end
     local q,hold=A.Quote(r,book,A.Config())
     if not q then finish(hold) return end
-    for _,field in ipairs({"unit","qty","dep","gain","low","duration","cut","net"}) do
+    for _,field in ipairs({"unit","qty","dep","gain","low","duration","cut","net","de"}) do
         if q[field]~=Q.quote[field] then
             Q.quote=nil
             Q.row.status,Q.row.quote=nil,nil
@@ -366,6 +367,7 @@ function A.ClickPost()
             return
         end
     end
+    Q.row.quote=q
     -- Never overwrite another pending confirmation. Blizzard checks the
     -- commodity frame first even if the next post is a single item.
     local cf,ifrm=AuctionHouseFrame.CommoditiesSellFrame,AuctionHouseFrame.ItemSellFrame
@@ -375,7 +377,7 @@ function A.ClickPost()
     end
     local method=r.commodity and "PostCommodity" or "PostItem"
     local p={method=method,start=GetTime(),before=countCarried(r.id),trace={},
-        description=("Beta 2   %s   %s (%d) x%d at %s, %dh"):format(
+        description=("Beta 3   %s   %s (%d) x%d at %s, %dh"):format(
             method,r.name,r.id,q.qty,A.Money(q.unit),A.hours[q.duration])}
     Q.pending,Q.receipt=p,p
     -- Lock the queue logically first so a synchronous event can find this request.

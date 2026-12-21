@@ -129,11 +129,19 @@ end
 function api.GetAuctionAgeByItemLink(caller,item)
     if caller=="DakAutoList" and itemName(item) then return s.age end
 end
+function api.GetAuctionPriceByItemID(caller,id)
+    if caller=="DakAutoList" and s.materials and s.materials[id] then return s.materials[id].price end
+end
+function api.GetAuctionAgeByItemID(caller,id)
+    if caller=="DakAutoList" and s.materials and s.materials[id] then return s.materials[id].age end
+end
 local db = {}
 function db:GetPriceHistory(k)
     s.historyKey=k
+    local mat=s.materials and s.materials[tonumber(k)]
+    local age,price=mat and mat.age or s.age,mat and mat.median or s.price
     local values={}
-    for i=1,s.days do values[i]={rawDay=tostring(101-s.age-i),minSeen=s.price} end
+    for i=1,s.days do values[i]={rawDay=tostring(101-age-i),minSeen=price} end
     return values
 end
 function db:GetPrice(k) if k=="gr:103:5" then return s.price end end
@@ -613,6 +621,132 @@ s.bags[0]={}
 step(2)
 step()
 check(Q.posted==1 and not s.queries,"ID-less creation event plus exact inventory decrease")
+
+-- Two loose ore and three full reagent stacks. Bag 6 is bank storage.
+Enum.BagIndex={ReagentBag=5}
+reset(stack(ore,2))
+s.bags[5]={stack(ore,20),stack(ore,20),stack(ore,20),stack(cloth,9)}
+s.bags[6]={stack(ore,20)}
+local rows=A.Scan()
+check(#rows==2 and rows[1].count==62 and rows[1].qty==62 and rows[1].reagents==60,"Count each carried ore stack once")
+check(rows[2].id==cloth and rows[2].qty==9 and rows[2].bag==5,"Reagent-only material")
+
+NUM_TOTAL_EQUIPPED_BAG_SLOTS=5
+run()
+update()
+state("ready")
+check(Q.quote.qty==62,"The equipped bag count and reagent bag index must not double-count")
+s.bags[5][1].stackCount=19
+click()
+noPosts("Recheck the reagent bag before posting")
+
+-- Some clients supply only the total equipped bag count. Preserve two ore in
+-- ordinary bags and verify the remaining sixty leave the reagent bag.
+Enum.BagIndex=nil
+reset(stack(ore,2))
+s.bags[5]={stack(ore,20),stack(ore,20),stack(ore,20)}
+s.bags[6]={stack(ore,20)}
+A.db.items[ore]={keep=2}
+run()
+update()
+state("ready")
+click()
+check(#s.posts==1 and s.posts[1].qty==60,"Apply the keep count once across carried bags")
+s.bags[5]={stack(ore,1)}
+step()
+check(not s.queries and Q.state=="posting","Partial reagent bag decrease cannot verify a post")
+s.bags[5]={}
+step()
+check(s.queries==1 and Q.posted==0,"Full reagent bag decrease triggers an owned auction check")
+s.owned={{auctionID=302,itemKey=key(ore),quantity=60,status=0,buyoutAmount=950}}
+A.AuctionEvent("OWNED_AUCTIONS_UPDATED")
+step()
+check(Q.posted==1 and #s.posts==1,"Verify reagent sale against carried quantity and owned auctions")
+NUM_TOTAL_EQUIPPED_BAG_SLOTS=nil
+
+-- A green ilvl 55 helm can yield Dream Dust, Lesser Eternal Essence or
+-- a Small Brilliant Shard. Price each outcome separately from the helm.
+local dust,essence,shard=11176,16202,14343
+C_SpellBook={ContainsAnyDisenchantSpell=function() return s.enchanter end}
+local function gearMarket()
+    reset(stack(helm,1))
+    s.enchanter=true
+    s.materials={
+        [dust]={price=200,age=0,median=200},
+        [essence]={price=400,age=1,median=400},
+        [shard]={price=1000,age=2,median=1000},
+    }
+end
+gearMarket()
+s.materials[dust].price=400
+run()
+check(A.rows[1].de==1101,"Net disenchant average from three material prices")
+update(helm)
+click()
+step()
+check(Q.skipped==1 and A.rows[1].status=="DE average is higher" and #s.posts==0,
+    "Protect gear worth more as materials")
+
+for _,problem in ipairs({"missing","stale","inflated"}) do
+    gearMarket()
+    if problem=="missing" then s.materials[shard].price=nil
+    elseif problem=="stale" then s.materials[essence].age=3
+    else s.materials[dust].price=401 end
+    run()
+    check(A.rows[1].hold=="DE value unknown" and #s.searches==0 and #s.posts==0,
+        "Hold gear when a material price is "..problem)
+end
+
+gearMarket()
+s.materials[shard].price=nil
+A.db.items[helm]={ignoreDE=true}
+run()
+update(helm)
+state("ready")
+check(Q.row.ignoreDE and not Q.row.de and Q.quote.basis==100,"Per-item DE override")
+click()
+check(#s.posts==1 and s.posts[1].kind=="item","Explicit override permits a reviewed sale")
+A.AuctionEvent("AUCTION_HOUSE_AUCTION_CREATED",913)
+step()
+
+gearMarket()
+s.enchanter=false
+run()
+update(helm)
+state("ready")
+check(not Q.row.de and not Q.row.deUnknown and Q.quote.basis==100,"No DE value for a non-enchanter")
+
+gearMarket()
+run(true)
+update(helm)
+step()
+check(Q.passed==1 and A.rows[1].quote.basis==627,"Profitable gear preview uses the material average")
+A.Start(false)
+step()
+update(helm)
+state("ready")
+s.materials[dust].price=400
+click()
+step()
+check(Q.skipped==1 and #s.posts==0 and A.rows[1].de==1101 and not A.rows[1].quote,
+    "Reprice materials on the final click and remove the old ask")
+
+reset(stack(ore,10))
+run()
+s.price,s.age=1050,1
+update()
+check(Q.row.price==1050 and Q.row.median==1050 and Q.row.age==1 and Q.row.live==1000,
+    "Use refreshed Auctionator history for both the row and the live check")
+A.Stop("Done")
+
+gearMarket()
+C_TooltipInfo={GetBagItem=function() return {lines={{leftText="Cannot be disenchanted"}}} end}
+local excluded=A.Scan()[1]
+check(not excluded.de and not excluded.deUnknown and not excluded.hold,"Respect explicit DE exclusions")
+C_TooltipInfo=nil
+local unknown,why=A.EstimateDisenchant({itemID=20,quality=2,classID=2,equipLoc="INVTYPE_WEAPON",itemLevel=25},
+    function() return 100 end)
+check(not unknown and why=="unknown","Avoid guessing the essence for uncertain weapon levels")
 
 print=originalPrint
 check(not s.unauthorized,"No writes outside clicks")

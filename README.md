@@ -6,7 +6,7 @@ Install any of the three addons on its own or use them together. Dak Auto List r
 | --- | --- | --- | --- |
 | [Dak UI](docs/Dak-UI.md) | Choose unit frames with dispel highlights, nameplates with aggro colors, or both. The full layout also restyles bags, chat, the minimap, and Blizzard windows. | [1.0.56 Beta 1](releases/dakui/1.0.56-beta.1.md) | `/dakui install` |
 | [BG Info](docs/BG-Info.md) | Share objective timers during battlegrounds, review saved scoreboards, and compare win rates and honor per hour by map. | [0.2.2](releases/bginfo/0.2.2.md) | `/bginfo` |
-| [Dak Auto List](DakAutoList/README.md) | Check bag items against live auctions and Auctionator history. Preview prices, keep crafting stock and post each approved auction with a click. | [0.1.0 Beta 2](releases/autolist/0.1.0-beta.2.md) | `/dal` at an auctioneer |
+| [Dak Auto List](DakAutoList/README.md) | Compare vendor, auction and disenchant proceeds. Preview live prices, keep crafting stock and post each approved auction with a click. | [0.1.0 Beta 3](releases/autolist/0.1.0-beta.3.md) | `/dal` at an auctioneer |
 
 ## Install from source
 
