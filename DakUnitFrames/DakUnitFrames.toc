@@ -2,7 +2,8 @@
 ## Title: Dak UI
 ## Notes: Modular WoW Forever interface with native controls and data.
 ## Author: Dak
-## Version: 1.0.56-beta.1
+## Version: 1.0.57
+## X-Curse-Project-ID: 1889435
 ## SavedVariables: DakUnitFramesDB
 ## SavedVariablesPerCharacter: DakDungeonGoalsDB
 ## LoadSavedVariablesFirst: 1

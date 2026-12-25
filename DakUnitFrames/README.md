@@ -1,4 +1,6 @@
-# Dak UI 1.0.56 Beta 1 for WoW Forever
+# Dak UI 1.0.57 for WoW Forever
+
+Updating from 1.0.56 keeps your layout and profiles. After updating, type `/dakui status` in chat and look for **Dak UI 1.0.57** on the first line. The separate data line shows the build used for the recipe catalog. You can skip the installer.
 
 Fully exit WoW. Replace the **DakUnitFrames** folder in `World of Warcraft/_forever_/Interface/AddOns/` with the folder from the install ZIP. Keep your SavedVariables. For PTR use that client's own AddOns folder. Log in and select **Dak UI** in the addon list. No other community addon is required.
 
@@ -7,7 +9,7 @@ Fully exit WoW. Replace the **DakUnitFrames** folder in `World of Warcraft/_fore
 - **/dakui status** prints client and catalog builds, active scope, Auctionator availability, usable browse quote count and map status in your local chat window. A build difference means some fallback data may be older than the client.
 - Before disabling Dak, select **Blizzard** under **Nameplates → Nameplate arrangement** if you want Dak to restore the previous stacking setting. **Reset to Default** in the installer returns the character to the native layout.
 
-This beta targets Forever 1.60.1 (71542) and 1.60.2 PTR (71567). The interface text is English. Chinese and Korean clients retain their native fonts. If you run into an issue, include your client build, install choice, other UI addons, steps to reproduce and first Lua error. Omit personal information.
+This release targets Forever 1.60.1 and 1.60.2 PTR. The interface text is English. Chinese and Korean clients retain their native fonts. If you run into an issue, include your client build, install choice, other UI addons, steps to reproduce and first Lua error. Omit personal information.
 
 ## Installation choices
 
@@ -206,4 +208,4 @@ The game provides live unit state, available spell and item information, auction
 
 ## Verification
 
-Offline simulations exercise installation, profiles, pricing, layout, combat restrictions and missing optional addons. This beta still needs in-game checks for rendering, protected actions during combat and compatibility with other addons.
+Offline simulations exercise installation, profiles, pricing, layout, combat restrictions and missing optional addons. Rendering, protected actions during combat and compatibility with other addons still need in-game checks.

@@ -6,11 +6,10 @@ Run **`/dakui install`** to preview Dak UI in WoW Forever. Choose unit frames fo
 
 <!-- release:start -->
 
-**1.0.56 Beta 1** · WoW Forever 1.60.1 and 1.60.2 PTR · [Full release notes](../releases/dakui/1.0.56-beta.1.md)
+**1.0.57** · WoW Forever 1.60.1 and 1.60.2 PTR · [Full release notes](../releases/dakui/1.0.57.md)
 
-- Fixed partial setups enabling extra modules on the first alt. Imported profiles leave automatic quest turn-in off.
-- Friendly player health bars start at half width and 80% height. Enemy threat colors clear when aggro changes.
-- Browse auction listings and visit vendors for price estimates even without Auctionator. Hold Shift to compare net auction proceeds, vendor and disenchant values. Recipe tooltips show material costs separately.
+- Upgrade from 1.0.56 without rerunning the installer. Your layout, profiles and settings carry over.
+- The addon now includes its CurseForge project ID and the install guide explains how to check your version.
 
 <!-- release:end -->
 
